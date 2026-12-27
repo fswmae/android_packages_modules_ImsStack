@@ -307,6 +307,25 @@ public class ImsMmTelService extends MmTelFeature
     }
 
     @Override
+    public ImsSmsImplBase getImsSmsImpl() {
+        // MmTelFeature caches the first ImsSmsImpl permanently. When the phone
+        // process restarts while ImsStack stays alive, onFeatureRemoved clears
+        // that cached instance (its ImsCallApp is destroyed). onFeatureReady
+        // recreates the ImsCallApp, but the cache still points at the cleared
+        // instance, so every SMS over IMS fails in 1 ms and falls back to a CS
+        // domain that is not searching. Serve the current call app's instance.
+        ImsCallApp callApp = getCallApp();
+
+        if (callApp != null) {
+            ImsSmsImplBase smsImpl = callApp.getSmsInterface();
+            smsImpl.setDefaultExecutor(mImsContext.getExecutor());
+            return smsImpl;
+        }
+
+        return super.getImsSmsImpl();
+    }
+
+    @Override
     public void onFeatureRemoved() {
         if (!isReady()) {
             log("Service not ready - onFeatureRemoved");
